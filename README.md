@@ -100,6 +100,8 @@ Create an `.env.production` file that Kamal will use.
 
 | Variable                  | Value                                                                                    |
 | ------------------------- | ---------------------------------------------------------------------------------------- |
+| `SERVER_IP_ADDRESS`       | the droplet's public IP address                                                          |
+| `CANONICAL_HOST_NAME`     | the app's domain, e.g. `image-text.example.com`                                          |
 | `KAMAL_REGISTRY_PASSWORD` | the GitHub token from step 3                                                             |
 | `APP_PASSWORD`            | the shared class password                                                                |
 | `SESSION_SECRET`          | `openssl rand -base64 32`                                                                |
@@ -112,7 +114,7 @@ Load these into your shell before any `kamal` command:
 set -a && source .env.production && set +a
 ```
 
-Edit `config/deploy.yml`. There are comments throughout the file indicating what each value should be.
+`config/deploy.yml` reads `SERVER_IP_ADDRESS` and `CANONICAL_HOST_NAME` from the environment, so you shouldn't need to edit it. If you use a different image name or registry, update `image` and `registry` there.
 
 ### Deploy the app
 
@@ -138,7 +140,7 @@ kamal deploy
 
 The local Compose database and the Kamal accessory are both Postgres 16. `db/push_to_remote.sh` runs `pg_dump` and `pg_restore` inside the Compose `db` container so the dump is written by that same major version. A newer client installed on your Mac (Homebrew `libpq` 18, for example) adds settings Postgres 16 rejects.
 
-The script reads the server from `config/deploy.yml` and `POSTGRES_PASSWORD` from `.env.production`. It opens an SSH tunnel to the database accessory, pushes the local `images` table, and closes the tunnel when it finishes.
+The script reads `SERVER_IP_ADDRESS` and `POSTGRES_PASSWORD` from `.env.production`. It opens an SSH tunnel to the database accessory, pushes the local `images` table, and closes the tunnel when it finishes.
 
 Start the local database if it is not already running:
 
@@ -201,6 +203,9 @@ kamal accessory exec db --reuse "psql -U postgres -d image-text-coherence -c 'SE
 A count of `0` means the schema exists and the seed has not been pushed yet. Run `./db/push_to_remote.sh` from the repo root to load the local `images` table.
 
 ### Back up the remote database
+
+> [!TIP]
+> A psql dump is in Dropbox, in case you need it.
 
 If you ever lose your local db, you can pull a dump from the deployed app. Run this from the repo root. It uses the Postgres 16 client inside the remote database container and streams the dump straight to your machine, so nothing extra is written on the server.
 

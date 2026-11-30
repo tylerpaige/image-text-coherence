@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Dump the local seeded `images` table and restore it into the remote database.
 #
-# Reads the Kamal db accessory from config/deploy.yml and POSTGRES_PASSWORD
-# from .env.production, opens an SSH tunnel to the accessory (bound to
+# Reads the Kamal db accessory from config/deploy.yml and SERVER_IP_ADDRESS
+# and POSTGRES_PASSWORD from .env.production, opens an SSH tunnel to the accessory (bound to
 # localhost on the server), and closes the tunnel on exit.
 #
 # pg_dump, pg_restore, and psql run inside the Compose `db` container so the
@@ -31,22 +31,22 @@ def fail(message):
     print("exit 1", flush=True)
     raise SystemExit
 
-def password():
+def env_production(name):
     path = root / ".env.production"
     if not path.is_file():
-        fail(".env.production is missing. Copy .env.production.example and fill in POSTGRES_PASSWORD.")
+        fail(f".env.production is missing. Copy .env.production.example and fill in {name}.")
     for raw in path.read_text().splitlines():
         line = raw.strip()
         if not line or line.startswith("#") or "=" not in line:
             continue
         key, value = line.split("=", 1)
-        if key.strip() == "POSTGRES_PASSWORD" and value:
+        if key.strip() == name and value:
             return value
-    fail("POSTGRES_PASSWORD is empty in .env.production.")
+    fail(f"{name} is empty in .env.production.")
 
 def deploy_db():
     path = root / "config" / "deploy.yml"
-    host = port = user = database = None
+    port = user = database = None
     in_accessories = False
     in_db = False
     in_clear = False
@@ -69,9 +69,7 @@ def deploy_db():
             continue
         if not in_db:
             continue
-        if indent == 4 and key == "host":
-            host = value
-        elif indent == 4 and key == "port":
+        if indent == 4 and key == "port":
             parts = value.split(":")
             port = parts[-2] if len(parts) >= 2 else parts[0]
         elif indent == 6 and key == "clear":
@@ -85,7 +83,6 @@ def deploy_db():
     missing = [
         name
         for name, val in (
-            ("host", host),
             ("port", port),
             ("POSTGRES_USER", user),
             ("POSTGRES_DB", database),
@@ -94,10 +91,11 @@ def deploy_db():
     ]
     if missing:
         fail("config/deploy.yml is missing db accessory settings: " + ", ".join(missing))
-    return host, port, user, database
+    return port, user, database
 
-server_ip, remote_port, pguser, pgdatabase = deploy_db()
-pgpassword = password()
+remote_port, pguser, pgdatabase = deploy_db()
+server_ip = env_production("SERVER_IP_ADDRESS")
+pgpassword = env_production("POSTGRES_PASSWORD")
 for name, value in (
     ("SERVER_IP", server_ip),
     ("REMOTE_PORT", remote_port),

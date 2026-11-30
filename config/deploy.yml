@@ -6,13 +6,13 @@ image: tylerpaige/image-text-coherence
 servers:
   web:
     hosts:
-      # Your server's IP address
-      - 159.223.100.215 
+      # SERVER_IP_ADDRESS from .env.production
+      - <%= ENV.fetch("SERVER_IP_ADDRESS") %>
 
 proxy:
   ssl: true
-  # Your custom domain
-  host: image-text.typo.school
+  # CANONICAL_HOST_NAME from .env.production
+  host: <%= ENV.fetch("CANONICAL_HOST_NAME") %>
   app_port: 3000
 
 # The container registry. I am using GitHub's private registry.
@@ -40,8 +40,8 @@ env:
 accessories:
   db:
     image: pgvector/pgvector:pg16
-    # Your server's IP address
-    host: 159.223.100.215
+    # SERVER_IP_ADDRESS from .env.production
+    host: <%= ENV.fetch("SERVER_IP_ADDRESS") %>
     # Bound to localhost only -- reach it from your laptop via an SSH tunnel, never exposed to the public internet.
     port: "127.0.0.1:5432:5432"
     env:
